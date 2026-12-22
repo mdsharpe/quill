@@ -21,5 +21,8 @@ dotnet test      # run unit tests
 
 ## Status
 
-Scaffold only. Next up: slice 1 (walking skeleton — HTML page → `POST /api/turn` → LLM
-narration). Full build plan in [docs/architecture-decisions.md](docs/architecture-decisions.md).
+Scaffold complete and shipped. The slice plan is **proposed, not greenlit** —
+the owner reviews and discusses before implementation; do not start coding
+without an explicit go-ahead. Provider chosen: Anthropic (Claude). Current
+status, decisions and open questions:
+[docs/architecture-decisions.md](docs/architecture-decisions.md).

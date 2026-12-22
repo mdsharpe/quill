@@ -27,6 +27,8 @@ The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
 
 ## How to work
 
+- **Do not start new slices without the owner's explicit go-ahead.** The slice
+  plan is proposed, not greenlit; the owner reviews and discusses first.
 - **Vertical slices, not horizontal**: one playable feature end-to-end through
   all projects (slice plan in the decisions doc). Every slice ends playable.
 - Inner loop: fast unit tests with a mocked `IChatClient`

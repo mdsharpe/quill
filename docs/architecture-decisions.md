@@ -13,15 +13,24 @@ Future sessions: read this before changing anything architectural.
 - Tests are welcome when they help the coding process (fast dev feedback loop). No heavyweight e2e in the dev inner loop.
 - **Build vertical slices, not horizontal** — feature-by-feature end-to-end through all layers.
 - Development must be **session-agnostic**: the repo is the durable artifact; any session on any machine picks up from repo state.
+- **Pacing:** the owner reviews and discusses before implementation. Do not start coding slices without an explicit go-ahead.
+
+## Current status (2026-12-22)
+
+- Scaffold complete and pushed: `Quill.slnx` + five projects, `Directory.Build.props`, `AGENTS.md`, this doc, README.
+- Development environment pivoted to **cloud sessions** (owner decision): the .NET SDK and dependencies are set up in the session; the local Deck host has no build path.
+- LLM provider chosen: **Anthropic (Claude)** — decision 10 below.
+- Slice plan below is **proposed, not greenlit**. Next step: design review of slice 1 with the owner, then implementation on their explicit go-ahead.
 
 ## Environment
 
 - Repo: `git@github.com:mdsharpe/quill.git`, local clone `/home/deck/src/quill`.
 - .NET commands run directly in cloud sessions, where the SDK and dependencies are set up.
+- The local Deck host (SteamOS) has no .NET SDK and no documented build path after the cloud-only pivot — local sessions should not attempt builds; use a cloud session.
 - Background processes started with `nohup ... &` in bash do **not** survive between bash calls in this environment; use the runtime's managed process tools for long-running commands.
 - The .NET 10 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
 - `Directory.Build.props` disables SourceLink git queries (`EnableSourceControlManagerQueries=false`): they fail on bind-mounted repos, and Quill never publishes NuGet packages.
-- SSH auth to GitHub works from the host (key `~/.ssh/id_ecdsa`); agent can commit and push directly.
+- SSH auth to GitHub works from the host (key `~/.ssh/id_ecdsa`); agent can commit and push directly. Commit identity on the Deck is repo-local: Matt Sharpe <3875370+mdsharpe@users.noreply.github.com>.
 
 ## Greenlit decisions
 
@@ -62,6 +71,9 @@ Quill.slnx
 ```
 Layering (dependency direction) is compile-time-enforced; domain modules split out later only when the game grows, mirroring the owner's work app. Vertical slices (delivery order) cut across these layers.
 
+### 10. LLM provider — Anthropic (Claude) for v1
+Chosen by the owner (2026-12-22) for slice 1: Claude via the Anthropic adapter for Microsoft.Extensions.AI. Swappable later per decision 2 (DI registration only). Specific model TBD. API key handling: see Open questions.
+
 ### Directive: vertical slices
 Implement feature-by-feature end-to-end; no layer-by-layer buildout. Riskiest integration (LLM round-trip) goes in slice 1. Every slice ends with a playable game.
 
@@ -70,7 +82,7 @@ Implement feature-by-feature end-to-end; no layer-by-layer buildout. Riskiest in
 - Up-front world generation (lazy generation as the player explores)
 - D&D rules-engine complexity
 
-## Build plan — vertical slices (proposed, pending final greenlight)
+## Build plan — vertical slices (PROPOSED, not greenlit — do not start without the owner's explicit go-ahead)
 1. **Walking skeleton** — HTML page → `POST /api/turn` → LLM narration; no game state. Proves the M.E.AI round-trip end-to-end.
 2. **Look** — one hardcoded room; deterministic description + LLM narration. Domain entities + repos appear.
 3. **Movement** — exits between rooms; `MoveTo` tool; invalid exits rejected deterministically.
@@ -82,5 +94,7 @@ Implement feature-by-feature end-to-end; no layer-by-layer buildout. Riskiest in
 Per slice: mocked-`IChatClient` unit tests in the inner loop; manual live-model check only on request, typically at slice boundaries.
 
 ## Open questions
-- Which LLM provider/API key to use first (Anthropic, OpenAI, or local via Ollama) — needed for slice 1.
-- Provider choice is a DI registration + user-secrets concern; keep keys out of the repo (`.gitignore` already covers `*.env`; use dotnet user-secrets).
+- Which Claude model to use for slice 1 — owner to pick.
+- API key plumbing: environment variable or gitignored `.env`, never committed (`.gitignore` covers `*.env`). Ephemeral cloud sessions may not persist dotnet user-secrets — confirm the mechanism when wiring slice 1.
+- Slice 1 design review with the owner before implementation: `/api/turn` contract, system prompt, key wiring.
+- Slice plan greenlight (see Build plan above).
