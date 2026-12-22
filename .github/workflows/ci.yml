@@ -13,9 +13,7 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
