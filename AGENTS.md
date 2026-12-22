@@ -5,25 +5,27 @@ Vibe at session start when this folder is trusted.)
 
 ## Read first
 
-- `docs/architecture-decisions.md` — the nine greenlit architecture decisions,
-  the vertical-slice build plan, and environment quirks. Read it before
+- `docs/architecture-decisions.md` — the greenlit architecture decisions, the
+  vertical-slice build plan, and environment quirks. Read it before
   changing anything architectural, and keep it updated when decisions change.
 
 ## Build & test
 
 The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
 
-- Solution file is `Quill.slnx` (.NET 10 XML format, not `.sln`).
+- Solution file is `Quill.slnx` (.NET 11 XML format, not `.sln`).
 - `Directory.Build.props` disables SourceLink git queries — they fail on
   bind-mounted repos. Do not re-enable.
 
 ## Environment variants
 
-- **Cloud sessions (the standard way to work on this repo):** the .NET SDK and
-  the dependencies this repo needs are set up in the session. Run
-  `dotnet restore` / `dotnet build` / `dotnet test` directly. If something
-  required is missing, set it up in the session — and ask the user before using
-  an installation approach that conflicts with this file.
+- **Cloud sessions (the standard way to work on this repo):** run
+  `./scripts/bootstrap-dotnet.sh` at session start. It installs missing ICU
+  system dependencies, installs the exact SDK pinned in `global.json` into
+  `$HOME/.dotnet` when missing, and links it into `$HOME/.local/bin`. If
+  `dotnet` is not on PATH afterward, prefix each .NET
+  command with `export PATH="$HOME/.local/bin:$PATH" &&`. Then run
+  `dotnet restore` / `dotnet build` / `dotnet test`.
 
 ## How to work
 
