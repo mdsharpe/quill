@@ -18,14 +18,15 @@ Future sessions: read this before changing anything architectural.
 ## Current status (2026-12-22)
 
 - Scaffold complete and pushed: `Quill.slnx` + five projects, `Directory.Build.props`, `AGENTS.md`, this doc, README.
-- Development environment pivoted to **cloud sessions** (owner decision): the .NET SDK and dependencies are set up in the session; the local Deck host has no build path.
+- Development environment pivoted to **cloud sessions** (owner decision); the local Deck host has no build path.
+- .NET 11 is aligned across the repo: SDK `11.0.101` is pinned in `global.json`, all projects target `net11.0`, and future agents run `scripts/bootstrap-dotnet.sh` at session start.
 - LLM provider chosen: **Anthropic (Claude)** — decision 10 below.
 - Slice plan below is **proposed, not greenlit**. Next step: design review of slice 1 with the owner, then implementation on their explicit go-ahead.
 
 ## Environment
 
 - Repo: `git@github.com:mdsharpe/quill.git`, local clone `/home/deck/src/quill`.
-- .NET commands run directly in cloud sessions, where the SDK and dependencies are set up.
+- Future cloud agents run `./scripts/bootstrap-dotnet.sh` before .NET commands; it installs the SDK pinned in `global.json` when missing.
 - The local Deck host (SteamOS) has no .NET SDK and no documented build path after the cloud-only pivot — local sessions should not attempt builds; use a cloud session.
 - Background processes started with `nohup ... &` in bash do **not** survive between bash calls in this environment; use the runtime's managed process tools for long-running commands.
 - The .NET 11 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
@@ -73,6 +74,9 @@ Layering (dependency direction) is compile-time-enforced; domain modules split o
 
 ### 10. LLM provider — Anthropic (Claude) for v1
 Chosen by the owner (2026-12-22) for slice 1: Claude via the Anthropic adapter for Microsoft.Extensions.AI. Swappable later per decision 2 (DI registration only). Specific model TBD. API key handling: see Open questions.
+
+### 11. SDK and target framework — .NET 11
+The SDK is pinned to `11.0.101` in `global.json`. All projects target `net11.0`, and `Microsoft.AspNetCore.OpenApi` is aligned to `11.0.1`. Future cloud agents run `scripts/bootstrap-dotnet.sh` at session start to install missing ICU dependencies and the pinned SDK.
 
 ### Directive: vertical slices
 Implement feature-by-feature end-to-end; no layer-by-layer buildout. Riskiest integration (LLM round-trip) goes in slice 1. Every slice ends with a playable game.

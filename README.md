@@ -8,7 +8,11 @@ behind this structure — read it before changing anything architectural.
 
 ## Quickstart
 
+The SDK is pinned to .NET 11.0.101 in `global.json`. Bootstrap it, then build and test:
+
 ```bash
+./scripts/bootstrap-dotnet.sh
+export PATH="$HOME/.local/bin:$PATH"
 dotnet restore
 dotnet build     # build the solution
 dotnet test      # run unit tests
@@ -16,8 +20,8 @@ dotnet test      # run unit tests
 
 ## Environments
 
-- **Cloud sessions:** the .NET SDK and dependencies are set up in the session —
-  run the commands above directly.
+- **Cloud sessions:** the agent installs missing runtimes at session time. Follow
+  `AGENTS.md` and run the bootstrap script before using .NET commands.
 
 ## Status
 
