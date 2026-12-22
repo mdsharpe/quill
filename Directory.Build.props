@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      SourceLink's git queries fail when the repo is bind-mounted into the .NET SDK
+      container at a different path than the host clone ("SourceRoot.RevisionId ... is not
+      a valid commit hash"). Quill never publishes NuGet packages, so source linking is
+      unnecessary. Disabled everywhere so builds work identically on host, container,
+      and Codespaces.
+    -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>
