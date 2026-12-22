@@ -13,7 +13,7 @@ Vibe at session start when this folder is trusted.)
 
 The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
 
-- Solution file is `Quill.slnx` (.NET 10 XML format, not `.sln`).
+- Solution file is `Quill.slnx` (.NET 11 XML format, not `.sln`).
 - `Directory.Build.props` disables SourceLink git queries — they fail on
   bind-mounted repos. Do not re-enable.
 

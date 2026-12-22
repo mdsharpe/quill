@@ -28,7 +28,7 @@ Future sessions: read this before changing anything architectural.
 - .NET commands run directly in cloud sessions, where the SDK and dependencies are set up.
 - The local Deck host (SteamOS) has no .NET SDK and no documented build path after the cloud-only pivot — local sessions should not attempt builds; use a cloud session.
 - Background processes started with `nohup ... &` in bash do **not** survive between bash calls in this environment; use the runtime's managed process tools for long-running commands.
-- The .NET 10 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
+- The .NET 11 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
 - `Directory.Build.props` disables SourceLink git queries (`EnableSourceControlManagerQueries=false`): they fail on bind-mounted repos, and Quill never publishes NuGet packages.
 - SSH auth to GitHub works from the host (key `~/.ssh/id_ecdsa`); agent can commit and push directly. Commit identity on the Deck is repo-local: Matt Sharpe <3875370+mdsharpe@users.noreply.github.com>.
 
