@@ -11,42 +11,26 @@ Vibe at session start when this folder is trusted.)
 
 ## Build & test
 
-Detect your environment first — see **Environment variants** below. The podman
-rules here apply to the **Deck host**; the `Quill.slnx` and
-`Directory.Build.props` notes apply everywhere.
+The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
 
-- **Deck host: no .NET SDK on the host, by design.** Never install one locally;
-  never run bare `dotnet` on the host. All .NET commands run inside the .NET 10
-  SDK container via podman: `scripts/dotnet.sh build`, `scripts/dotnet.sh test`,
-  `scripts/dotnet.sh <any dotnet args>`.
-- The script handles a Deck quirk: podman needs `env -u LD_LIBRARY_PATH`
-  (the Vibe AppImage's bundled libstdc++ breaks crun otherwise).
 - Solution file is `Quill.slnx` (.NET 10 XML format, not `.sln`).
 - `Directory.Build.props` disables SourceLink git queries — they fail on
   bind-mounted repos. Do not re-enable.
 
 ## Environment variants
 
-Detect where you are before running anything (`which dotnet podman docker`,
-`cat /etc/os-release`):
-
-- **Local Deck host (SteamOS):** no SDK on the host. Use `scripts/dotnet.sh`
-  for everything (podman; the script unsets `LD_LIBRARY_PATH`, which the Vibe
-  AppImage breaks otherwise). Never run `dotnet` directly on the host.
-- **Codespaces / devcontainer hosts:** the environment *is* the .NET 10 SDK
-  container (`.devcontainer/devcontainer.json` — hidden folder, `ls -la` to see
-  it). Run `dotnet build` / `dotnet test` **directly**: no podman, no
-  `scripts/dotnet.sh`, no `LD_LIBRARY_PATH` concern. Do not install anything.
-- **Anything else:** prefer the devcontainer image
-  (`mcr.microsoft.com/dotnet/sdk:10.0`) via Docker or podman; adapt rather than
-  installing SDKs on the host. When in doubt, ask the user.
+- **Cloud sessions (the standard way to work on this repo):** the .NET SDK and
+  the dependencies this repo needs are set up in the session. Run
+  `dotnet restore` / `dotnet build` / `dotnet test` directly. If something
+  required is missing, set it up in the session — and ask the user before using
+  an installation approach that conflicts with this file.
 
 ## How to work
 
 - **Vertical slices, not horizontal**: one playable feature end-to-end through
   all projects (slice plan in the decisions doc). Every slice ends playable.
 - Inner loop: fast unit tests with a mocked `IChatClient`
-  (`scripts/dotnet.sh test` on Deck, `dotnet test` in devcontainers). No
+  (run `dotnet test`). No
   heavyweight e2e in the dev loop; live-model calls only when the user
   explicitly asks.
 - Invariant: **the LLM proposes actions via tools; the backend validates and

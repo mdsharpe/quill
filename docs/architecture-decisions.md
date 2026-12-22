@@ -12,13 +12,12 @@ Future sessions: read this before changing anything architectural.
 - Priority: **architecture realism > test coverage**.
 - Tests are welcome when they help the coding process (fast dev feedback loop). No heavyweight e2e in the dev inner loop.
 - **Build vertical slices, not horizontal** — feature-by-feature end-to-end through all layers.
-- Development must be **session-agnostic**: the repo is the durable artifact; any session on any machine picks up from repo state. Environments are reproducible via the committed devcontainer.
+- Development must be **session-agnostic**: the repo is the durable artifact; any session on any machine picks up from repo state.
 
 ## Environment
 
-- Repo: `git@github.com:mdsharpe/quill.git`, local clone `/home/deck/src/quill` (SteamOS Holo, host `matt-laptop`).
-- No .NET SDK on the host — by design. All .NET commands run inside the `mcr.microsoft.com/dotnet/sdk:10.0` container via podman. See `scripts/dotnet.sh`.
-- On this host, podman commands must be prefixed with `env -u LD_LIBRARY_PATH` (the Vibe AppImage's bundled libstdc++ breaks crun otherwise). `scripts/dotnet.sh` handles this.
+- Repo: `git@github.com:mdsharpe/quill.git`, local clone `/home/deck/src/quill`.
+- .NET commands run directly in cloud sessions, where the SDK and dependencies are set up.
 - Background processes started with `nohup ... &` in bash do **not** survive between bash calls in this environment; use the runtime's managed process tools for long-running commands.
 - The .NET 10 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
 - `Directory.Build.props` disables SourceLink git queries (`EnableSourceControlManagerQueries=false`): they fail on bind-mounted repos, and Quill never publishes NuGet packages.

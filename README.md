@@ -8,21 +8,16 @@ behind this structure — read it before changing anything architectural.
 
 ## Quickstart
 
-No local .NET SDK required. Everything runs inside the .NET 10 SDK container via podman:
-
 ```bash
-scripts/dotnet.sh build     # build the solution
-scripts/dotnet.sh test      # run unit tests
+dotnet restore
+dotnet build     # build the solution
+dotnet test      # run unit tests
 ```
-
-(On SteamOS/Vibe AppImage sessions, podman needs `LD_LIBRARY_PATH` unset or crun fails;
-the script handles this.)
 
 ## Environments
 
-- **Local:** podman + `scripts/dotnet.sh` (above).
-- **Codespaces / any devcontainer host:** open the repo — `.devcontainer/devcontainer.json`
-  pins the same SDK image and runs `dotnet restore` post-create.
+- **Cloud sessions:** the .NET SDK and dependencies are set up in the session —
+  run the commands above directly.
 
 ## Status
 
