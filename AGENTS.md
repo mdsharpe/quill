@@ -11,23 +11,44 @@ Vibe at session start when this folder is trusted.)
 
 ## Build & test
 
-- **No .NET SDK on the host, by design.** Never install one locally; never run
-  bare `dotnet` on the host.
-- All .NET commands run inside the .NET 10 SDK container via podman:
-  `scripts/dotnet.sh build`, `scripts/dotnet.sh test`, `scripts/dotnet.sh <any dotnet args>`.
-- The script handles a host quirk: podman needs `env -u LD_LIBRARY_PATH`
+Detect your environment first — see **Environment variants** below. The podman
+rules here apply to the **Deck host**; the `Quill.slnx` and
+`Directory.Build.props` notes apply everywhere.
+
+- **Deck host: no .NET SDK on the host, by design.** Never install one locally;
+  never run bare `dotnet` on the host. All .NET commands run inside the .NET 10
+  SDK container via podman: `scripts/dotnet.sh build`, `scripts/dotnet.sh test`,
+  `scripts/dotnet.sh <any dotnet args>`.
+- The script handles a Deck quirk: podman needs `env -u LD_LIBRARY_PATH`
   (the Vibe AppImage's bundled libstdc++ breaks crun otherwise).
 - Solution file is `Quill.slnx` (.NET 10 XML format, not `.sln`).
 - `Directory.Build.props` disables SourceLink git queries — they fail on
   bind-mounted repos. Do not re-enable.
+
+## Environment variants
+
+Detect where you are before running anything (`which dotnet podman docker`,
+`cat /etc/os-release`):
+
+- **Local Deck host (SteamOS):** no SDK on the host. Use `scripts/dotnet.sh`
+  for everything (podman; the script unsets `LD_LIBRARY_PATH`, which the Vibe
+  AppImage breaks otherwise). Never run `dotnet` directly on the host.
+- **Codespaces / devcontainer hosts:** the environment *is* the .NET 10 SDK
+  container (`.devcontainer/devcontainer.json` — hidden folder, `ls -la` to see
+  it). Run `dotnet build` / `dotnet test` **directly**: no podman, no
+  `scripts/dotnet.sh`, no `LD_LIBRARY_PATH` concern. Do not install anything.
+- **Anything else:** prefer the devcontainer image
+  (`mcr.microsoft.com/dotnet/sdk:10.0`) via Docker or podman; adapt rather than
+  installing SDKs on the host. When in doubt, ask the user.
 
 ## How to work
 
 - **Vertical slices, not horizontal**: one playable feature end-to-end through
   all projects (slice plan in the decisions doc). Every slice ends playable.
 - Inner loop: fast unit tests with a mocked `IChatClient`
-  (`scripts/dotnet.sh test`). No heavyweight e2e in the dev loop; live-model
-  calls only when the user explicitly asks.
+  (`scripts/dotnet.sh test` on Deck, `dotnet test` in devcontainers). No
+  heavyweight e2e in the dev loop; live-model calls only when the user
+  explicitly asks.
 - Invariant: **the LLM proposes actions via tools; the backend validates and
   applies them deterministically.** Never let the model write game state directly.
 - Commit at slice boundaries, with the trailer:
@@ -45,9 +66,3 @@ Quill.slnx
 ├── src/Quill.Api/             # REST controllers, static HTML/JS, DI composition root. → Application + Infrastructure
 └── tests/Quill.Application.Tests/  # Fast unit tests, mocked IChatClient. → Application
 ```
-
-## Environments
-
-- **Local:** podman + `scripts/dotnet.sh` (above).
-- **Codespaces / devcontainer hosts:** `.devcontainer/devcontainer.json` (hidden
-  folder — `ls -la` to see it) pins the same SDK image.
