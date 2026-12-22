@@ -25,7 +25,9 @@ The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
   `$HOME/.dotnet` when missing, and links it into `$HOME/.local/bin`. If
   `dotnet` is not on PATH afterward, prefix each .NET
   command with `export PATH="$HOME/.local/bin:$PATH" &&`. Then run
-  `dotnet restore` / `dotnet build` / `dotnet test`.
+  `python3 scripts/restore-dotnet.py`, `dotnet build --no-restore`, and
+  `dotnet test --no-build`. The restore script handles the known cloud-proxy
+  CONNECT 403 with a short-lived loopback fallback.
 
 ## How to work
 

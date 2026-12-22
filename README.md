@@ -13,10 +13,15 @@ The SDK is pinned to .NET 11.0.101 in `global.json`. Bootstrap it, then build an
 ```bash
 ./scripts/bootstrap-dotnet.sh
 export PATH="$HOME/.local/bin:$PATH"
-dotnet restore
-dotnet build     # build the solution
-dotnet test      # run unit tests
+python3 scripts/restore-dotnet.py
+dotnet build --no-restore
+dotnet test --no-build
 ```
+
+`restore-dotnet.py` tries a normal restore first. Only for the known NuGet `NU1301`
+proxy CONNECT 403 does it retry through a short-lived, loopback-only relay restricted
+to NuGet hosts. The relay uses the existing proxy credentials in memory and never
+writes them to disk.
 
 ## Environments
 
