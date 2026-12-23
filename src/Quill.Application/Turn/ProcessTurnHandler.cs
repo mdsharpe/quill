@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Quill.Domain.Enemies;
 using Quill.Domain.Items;
 using Quill.Domain.Players;
@@ -11,12 +12,15 @@ public sealed class ProcessTurnHandler(
     IRoomRepository roomRepository,
     IPlayerRepository playerRepository,
     IItemRepository itemRepository,
-    IEnemyRepository enemyRepository)
+    IEnemyRepository enemyRepository,
+    ILogger<ProcessTurnHandler> logger)
 {
     private const int MaxToolRoundTrips = 8;
 
     public async Task<TurnResult> HandleAsync(TurnRequest request, CancellationToken ct = default)
     {
+        logger.LogInformation("Processing turn: {Input}", request.Input);
+
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
         var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct)
             ?? throw new InvalidOperationException($"Room '{player.CurrentRoomId}' not found.");
@@ -63,11 +67,13 @@ public sealed class ProcessTurnHandler(
 
             foreach (var toolCall in toolCalls)
             {
+                logger.LogDebug("Executing tool: {ToolName}", toolCall.Name);
                 var result = await ExecuteToolAsync(executor, toolCall, ct);
 
                 if (result.StartsWith(GameToolExecutor.UnmappedExitPrefix))
                 {
                     var direction = result[GameToolExecutor.UnmappedExitPrefix.Length..];
+                    logger.LogInformation("Unmapped exit detected: {Direction}", direction);
                     messages.Add(new ChatMessage(ChatRole.Tool,
                     [
                         new FunctionResultContent(toolCall.CallId,
@@ -84,6 +90,8 @@ public sealed class ProcessTurnHandler(
                 ]));
             }
         }
+
+        logger.LogInformation("Turn complete. Narration length: {Length}", narration.Length);
 
         var updatedPlayer = await playerRepository.GetCurrentPlayerAsync(ct);
         var updatedRoom = await roomRepository.GetByIdAsync(updatedPlayer.CurrentRoomId, ct);

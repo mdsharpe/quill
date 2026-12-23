@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
 using Quill.Application.Turn;
 using Quill.Domain.Enemies;
 using Quill.Domain.Items;
@@ -231,7 +232,9 @@ public sealed class ProcessTurnHandlerTests
             };
         });
 
-        var handler = new ProcessTurnHandler(mock, repo, players, items, enemies);
+        var handler = new ProcessTurnHandler(
+            mock, repo, players, items, enemies,
+            NullLogger<ProcessTurnHandler>.Instance);
         await handler.HandleAsync(new TurnRequest("go west"));
 
         Assert.Equal("room-new-west", player.CurrentRoomId);
@@ -251,7 +254,9 @@ public sealed class ProcessTurnHandlerTests
         var players = new MockPlayerRepository(player ?? CreatePlayer());
         var items = new MockItemRepository();
         var enemies = new MockEnemyRepository(enemy);
-        return new ProcessTurnHandler(mock, rooms, players, items, enemies);
+        return new ProcessTurnHandler(
+            mock, rooms, players, items, enemies,
+            NullLogger<ProcessTurnHandler>.Instance);
     }
 
     private static ChatResponse TextResponse(string text) =>
