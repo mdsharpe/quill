@@ -19,7 +19,8 @@ public static class TurnPrompt
             - You DO NOT decide game outcomes. The backend handles all game logic.
             - To describe the surroundings, call the 'look' tool.
             - To move the player, call the 'move_to' tool with a direction.
-            - Only use exits that exist: {exits}
+            - If a move reveals an unmapped exit, call 'generate_room' to create the new area.
+            - Available exits: {exits}
             - After a tool returns a result, narrate it naturally to the player.
             - Never invent exits, items, or characters that the tools don't report.
 

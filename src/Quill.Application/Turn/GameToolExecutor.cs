@@ -13,6 +13,8 @@ public sealed class GameToolExecutor(
 {
     private const int PlayerDamagePerAttack = 3;
 
+    public const string UnmappedExitPrefix = "UNMAPPED_EXIT:";
+
     public async Task<string> LookAsync(CancellationToken ct = default)
     {
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
@@ -72,12 +74,52 @@ public sealed class GameToolExecutor(
 
         var targetRoom = await roomRepository.GetByIdAsync(targetRoomId, ct);
         if (targetRoom is null)
-            return $"The path {dir} leads nowhere. (Unmapped exit.)";
+            return $"{UnmappedExitPrefix}{dir}";
 
         player.CurrentRoomId = targetRoomId;
         await playerRepository.SaveAsync(player, ct);
 
         return $"You move {dir} to {targetRoom.Name}.\n{targetRoom.Description}";
+    }
+
+    public async Task<string> GenerateRoomAsync(
+        string direction,
+        string name,
+        string description,
+        CancellationToken ct = default)
+    {
+        var player = await playerRepository.GetCurrentPlayerAsync(ct);
+        var currentRoom = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct);
+
+        if (currentRoom is null)
+            return "You are nowhere. Cannot generate a room.";
+
+        var dir = direction.Trim().ToLowerInvariant();
+
+        if (!currentRoom.Exits.TryGetValue(dir, out var targetRoomId))
+            return $"No exit '{dir}' exists from {currentRoom.Name}.";
+
+        var existing = await roomRepository.GetByIdAsync(targetRoomId, ct);
+        if (existing is not null)
+            return $"The exit {dir} is already mapped to {existing.Name}.";
+
+        var newRoom = new Room
+        {
+            Id = targetRoomId,
+            Name = name,
+            Description = description,
+            Exits = new Dictionary<string, string>
+            {
+                [ReverseDirection(dir)] = currentRoom.Id
+            }
+        };
+
+        await roomRepository.SaveAsync(newRoom, ct);
+
+        player.CurrentRoomId = newRoom.Id;
+        await playerRepository.SaveAsync(player, ct);
+
+        return $"You move {dir} to {newRoom.Name}.\n{newRoom.Description}";
     }
 
     public async Task<string> TakeItemAsync(string itemName, CancellationToken ct = default)
@@ -203,4 +245,15 @@ public sealed class GameToolExecutor(
         }
         return null;
     }
+
+    private static string ReverseDirection(string direction) => direction switch
+    {
+        "north" => "south",
+        "south" => "north",
+        "east" => "west",
+        "west" => "east",
+        "up" => "down",
+        "down" => "up",
+        _ => "back"
+    };
 }

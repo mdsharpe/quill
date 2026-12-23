@@ -16,11 +16,13 @@ public sealed class InMemoryRoomRepository : IRoomRepository
                 "You stand in a small clearing surrounded by ancient oaks. " +
                 "Shafts of pale sunlight pierce the canopy above. " +
                 "A narrow path winds north into deeper shadow, " +
-                "and the sound of running water drifts from the east.",
+                "and the sound of running water drifts from the east. " +
+                "To the west, the trees thin slightly, hinting at open sky.",
             Exits = new Dictionary<string, string>
             {
                 ["north"] = "room-dark-woods",
-                ["east"] = "room-riverbank"
+                ["east"] = "room-riverbank",
+                ["west"] = "room-unmapped-west-of-clearing"
             }
         };
         clearing.ItemIds.Add("item-torch");
@@ -35,7 +37,8 @@ public sealed class InMemoryRoomRepository : IRoomRepository
                 "Somewhere ahead, you hear a faint rustling.",
             Exits = new Dictionary<string, string>
             {
-                ["south"] = "room-forest-clearing"
+                ["south"] = "room-forest-clearing",
+                ["north"] = "room-unmapped-north-of-woods"
             }
         };
         darkWoods.ItemIds.Add("item-rusty-key");
@@ -70,4 +73,10 @@ public sealed class InMemoryRoomRepository : IRoomRepository
 
     public Task<Room?> GetByIdAsync(string id, CancellationToken ct = default) =>
         Task.FromResult(_rooms.GetValueOrDefault(id));
+
+    public Task SaveAsync(Room room, CancellationToken ct = default)
+    {
+        _rooms[room.Id] = room;
+        return Task.CompletedTask;
+    }
 }

@@ -196,6 +196,50 @@ public sealed class ProcessTurnHandlerTests
         Assert.Equal(10, player.Hp);
     }
 
+    [Fact]
+    public async Task HandleAsync_GenerateRoom_CreatesRoomAndMovesPlayer()
+    {
+        var player = CreatePlayer();
+        var roomWithUnmappedExit = new Room
+        {
+            Id = "test-room",
+            Name = "Test Chamber",
+            Description = "A bare stone room.",
+            Exits = new Dictionary<string, string> { ["west"] = "room-new-west" }
+        };
+        var repo = new MockRoomRepository(roomWithUnmappedExit);
+        var players = new MockPlayerRepository(player);
+        var items = new MockItemRepository();
+        var enemies = new MockEnemyRepository(null);
+
+        var callCount = 0;
+        var mock = new MockChatClient(_ =>
+        {
+            callCount++;
+            return callCount switch
+            {
+                1 => ToolCallResponse("move_to", "call_1",
+                    new Dictionary<string, object?> { ["direction"] = "west" }),
+                2 => ToolCallResponse("generate_room", "call_2",
+                    new Dictionary<string, object?>
+                    {
+                        ["direction"] = "west",
+                        ["name"] = "Sunlit Meadow",
+                        ["description"] = "A wide meadow bathed in golden light."
+                    }),
+                _ => TextResponse("You enter the meadow.")
+            };
+        });
+
+        var handler = new ProcessTurnHandler(mock, repo, players, items, enemies);
+        await handler.HandleAsync(new TurnRequest("go west"));
+
+        Assert.Equal("room-new-west", player.CurrentRoomId);
+        var newRoom = await repo.GetByIdAsync("room-new-west");
+        Assert.NotNull(newRoom);
+        Assert.Equal("Sunlit Meadow", newRoom.Name);
+    }
+
     private static ProcessTurnHandler CreateHandler(
         MockChatClient mock,
         Player? player = null,
@@ -232,6 +276,12 @@ public sealed class ProcessTurnHandlerTests
 
         public Task<Room?> GetByIdAsync(string id, CancellationToken ct = default) =>
             Task.FromResult(_rooms.GetValueOrDefault(id));
+
+        public Task SaveAsync(Room room, CancellationToken ct = default)
+        {
+            _rooms[room.Id] = room;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class MockPlayerRepository(Player player) : IPlayerRepository

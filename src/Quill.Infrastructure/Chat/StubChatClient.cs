@@ -19,6 +19,22 @@ public sealed class StubChatClient : IChatClient
                 .OfType<FunctionResultContent>()
                 .FirstOrDefault();
             var resultText = toolResult?.Result?.ToString() ?? "...";
+
+            if (resultText.Contains("unmapped", StringComparison.OrdinalIgnoreCase)
+                && resultText.Contains("generate_room", StringComparison.OrdinalIgnoreCase))
+            {
+                var direction = ExtractDirection(resultText);
+                return Task.FromResult(CreateToolCallResponse("generate_room", "call_gen_1",
+                    new Dictionary<string, object?>
+                    {
+                        ["direction"] = direction,
+                        ["name"] = $"Generated {direction}ern Passage",
+                        ["description"] = $"A procedurally generated area to the {direction}. " +
+                            "The air here is different — heavier, older. " +
+                            "Strange symbols are carved into the surrounding stone."
+                    }));
+            }
+
             return Task.FromResult(new ChatResponse(
                 new ChatMessage(ChatRole.Assistant, $"[stub narration] {resultText}")));
         }
@@ -66,6 +82,16 @@ public sealed class StubChatClient : IChatClient
         return Task.FromResult(new ChatResponse(
             new ChatMessage(ChatRole.Assistant,
                 $"[stub] The narrator considers: \"{userText}\"")));
+    }
+
+    private static string ExtractDirection(string text)
+    {
+        foreach (var dir in new[] { "north", "south", "east", "west", "up", "down" })
+        {
+            if (text.Contains(dir, StringComparison.OrdinalIgnoreCase))
+                return dir;
+        }
+        return "north";
     }
 
     private static string ExtractItemName(string input, string[] prefixes)

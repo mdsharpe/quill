@@ -13,7 +13,7 @@ public sealed class ProcessTurnHandler(
     IItemRepository itemRepository,
     IEnemyRepository enemyRepository)
 {
-    private const int MaxToolRoundTrips = 5;
+    private const int MaxToolRoundTrips = 8;
 
     public async Task<TurnResult> HandleAsync(TurnRequest request, CancellationToken ct = default)
     {
@@ -31,6 +31,7 @@ public sealed class ProcessTurnHandler(
             AIFunctionFactory.Create(executor.TakeItemAsync, "take_item"),
             AIFunctionFactory.Create(executor.DropItemAsync, "drop_item"),
             AIFunctionFactory.Create(executor.AttackAsync, "attack"),
+            AIFunctionFactory.Create(executor.GenerateRoomAsync, "generate_room"),
         };
 
         var messages = new List<ChatMessage>
@@ -63,6 +64,20 @@ public sealed class ProcessTurnHandler(
             foreach (var toolCall in toolCalls)
             {
                 var result = await ExecuteToolAsync(executor, toolCall, ct);
+
+                if (result.StartsWith(GameToolExecutor.UnmappedExitPrefix))
+                {
+                    var direction = result[GameToolExecutor.UnmappedExitPrefix.Length..];
+                    messages.Add(new ChatMessage(ChatRole.Tool,
+                    [
+                        new FunctionResultContent(toolCall.CallId,
+                            $"The path {direction} is unmapped. " +
+                            $"Call the 'generate_room' tool to create what lies {direction}. " +
+                            $"Provide a name and description fitting the tone of the adventure.")
+                    ]));
+                    continue;
+                }
+
                 messages.Add(new ChatMessage(ChatRole.Tool,
                 [
                     new FunctionResultContent(toolCall.CallId, result)
@@ -107,6 +122,10 @@ public sealed class ProcessTurnHandler(
                     GetStringArg(toolCall, "itemName"), ct),
                 "attack" => await executor.AttackAsync(
                     GetStringArg(toolCall, "enemyName"), ct),
+                "generate_room" => await executor.GenerateRoomAsync(
+                    GetStringArg(toolCall, "direction"),
+                    GetStringArg(toolCall, "name"),
+                    GetStringArg(toolCall, "description"), ct),
                 _ => $"Unknown tool: {toolCall.Name}"
             };
         }
