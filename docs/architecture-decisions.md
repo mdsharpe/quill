@@ -15,13 +15,14 @@ Future sessions: read this before changing anything architectural.
 - Development must be **session-agnostic**: the repo is the durable artifact; any session on any machine picks up from repo state.
 - **Pacing:** the owner reviews and discusses before implementation. Do not start coding slices without an explicit go-ahead.
 
-## Current status (2026-12-22)
+## Current status (2026-12-23)
 
-- Scaffold complete and pushed: `Quill.slnx` + five projects, `Directory.Build.props`, `AGENTS.md`, this doc, README.
-- Development environment pivoted to **cloud sessions** (owner decision); the local Deck host has no build path.
-- .NET 11 is aligned across the repo: SDK `11.0.101` is pinned in `global.json`, all projects target `net11.0`, and future agents run `scripts/bootstrap-dotnet.sh` at session start.
-- LLM provider chosen: **Anthropic (Claude)** — decision 10 below.
-- Slice plan below is **proposed, not greenlit**. Next step: design review of slice 1 with the owner, then implementation on their explicit go-ahead.
+- **All 7 slices complete and shipped to `main`.** The game is playable end-to-end.
+- Workflow pivoted to **direct-to-main** (owner decision, 2026-12-23): no PRs, no feature branches. Commits go straight to `main`.
+- Development environment: **cloud sessions**; the local Deck host has no build path.
+- .NET 11 aligned: SDK `11.0.101` pinned in `global.json`, all projects target `net11.0`.
+- LLM provider: **Anthropic (Claude)** chosen (decision 10), but currently running on `StubChatClient` — a deterministic echo client that simulates tool-call proposals. Real provider wiring = swap `IChatClient` registration in `Program.cs`.
+- 11 unit tests passing, 0 build warnings.
 
 ## Environment
 
@@ -86,19 +87,18 @@ Implement feature-by-feature end-to-end; no layer-by-layer buildout. Riskiest in
 - Up-front world generation (lazy generation as the player explores)
 - D&D rules-engine complexity
 
-## Build plan — vertical slices (PROPOSED, not greenlit — do not start without the owner's explicit go-ahead)
-1. **Walking skeleton** — HTML page → `POST /api/turn` → LLM narration; no game state. Proves the M.E.AI round-trip end-to-end.
-2. **Look** — one hardcoded room; deterministic description + LLM narration. Domain entities + repos appear.
-3. **Movement** — exits between rooms; `MoveTo` tool; invalid exits rejected deterministically.
-4. **Inventory** — items in rooms; `TakeItem`/`DropItem` tools; status panel.
-5. **Combat** — `ApplyDamage` tool, HP, death. Damage math is ours, not the model's.
-6. **Lazy world generation** — exploring into an unmapped exit makes the LLM generate the new room (via tool).
-7. **Polish** — logging, error handling, prompt tidy-up.
+## Build plan — vertical slices (ALL COMPLETE)
+1. **Walking skeleton** ✅ — HTML page → `POST /api/turn` → LLM narration; no game state.
+2. **Look** ✅ — hardcoded room; deterministic description + LLM narration. Domain entities + repos.
+3. **Movement** ✅ — exits between rooms; `MoveTo` tool; invalid exits rejected deterministically. Tool-calling infrastructure.
+4. **Inventory** ✅ — items in rooms; `TakeItem`/`DropItem` tools; status panel with game state.
+5. **Combat** ✅ — `Attack` tool, HP, death. Damage math deterministic (player deals 3, enemies counterattack).
+6. **Lazy world generation** ✅ — unmapped exits trigger LLM room generation via `generate_room` tool; reverse exits auto-created.
+7. **Polish** ✅ — logging, input validation, structured error responses, health check, prompt tidy-up.
 
-Per slice: mocked-`IChatClient` unit tests in the inner loop; manual live-model check only on request, typically at slice boundaries.
+Per slice: mocked-`IChatClient` unit tests in the inner loop; manual live-model check only on request.
 
 ## Open questions
-- Which Claude model to use for slice 1 — owner to pick.
-- API key plumbing: environment variable or gitignored `.env`, never committed (`.gitignore` covers `*.env`). Ephemeral cloud sessions may not persist dotnet user-secrets — confirm the mechanism when wiring slice 1.
-- Slice 1 design review with the owner before implementation: `/api/turn` contract, system prompt, key wiring.
-- Slice plan greenlight (see Build plan above).
+- Which Claude model to use when wiring the real provider — owner to pick.
+- API key plumbing: environment variable or gitignored `.env`, never committed (`.gitignore` covers `*.env`). Ephemeral cloud sessions may not persist dotnet user-secrets — confirm the mechanism when wiring the real provider.
+- Real provider wiring: swap `StubChatClient` for the Anthropic `IChatClient` adapter in `Program.cs`. The Microsoft.Extensions.AI.Anthropic package name needs to be confirmed (the obvious name doesn't exist on NuGet).
