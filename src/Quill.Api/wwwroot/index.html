@@ -23,6 +23,19 @@
             padding: 0.5rem 0;
             font-size: 1.5rem;
         }
+        #status-panel {
+            display: flex;
+            gap: 1.5rem;
+            padding: 0.5rem 1rem;
+            background: #16162a;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: #a0a0c0;
+        }
+        #status-panel span { white-space: nowrap; }
+        #status-hp { color: #f28b82; }
         #log {
             flex: 1;
             overflow-y: auto;
@@ -33,7 +46,7 @@
             margin-bottom: 1rem;
             line-height: 1.6;
         }
-        .entry { margin-bottom: 1rem; }
+        .entry { margin-bottom: 1rem; white-space: pre-wrap; }
         .entry-player { color: #8ab4f8; }
         .entry-narration { color: #e0e0e0; }
         .entry-error { color: #f28b82; }
@@ -69,6 +82,11 @@
 </head>
 <body>
     <h1>Quill</h1>
+    <div id="status-panel">
+        <span id="status-location">—</span>
+        <span id="status-hp">HP: —</span>
+        <span id="status-inventory">Inventory: —</span>
+    </div>
     <div id="log"></div>
     <div id="input-area">
         <input type="text" id="input" placeholder="What do you do?" autocomplete="off" autofocus>

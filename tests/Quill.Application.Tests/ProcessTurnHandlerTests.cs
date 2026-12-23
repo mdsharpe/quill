@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 using Quill.Application.Turn;
+using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
 
@@ -8,17 +9,21 @@ namespace Quill.Application.Tests;
 
 public sealed class ProcessTurnHandlerTests
 {
-    private static readonly Room TestRoom = new(
-        "test-room",
-        "Test Chamber",
-        "A bare stone room with a single torch.",
-        new Dictionary<string, string> { ["north"] = "other-room" });
+    private static Room CreateTestRoom() => new()
+    {
+        Id = "test-room",
+        Name = "Test Chamber",
+        Description = "A bare stone room with a single torch.",
+        Exits = new Dictionary<string, string> { ["north"] = "other-room" }
+    };
 
-    private static readonly Room OtherRoom = new(
-        "other-room",
-        "Other Room",
-        "A dark corridor.",
-        new Dictionary<string, string> { ["south"] = "test-room" });
+    private static Room CreateOtherRoom() => new()
+    {
+        Id = "other-room",
+        Name = "Other Room",
+        Description = "A dark corridor.",
+        Exits = new Dictionary<string, string> { ["south"] = "test-room" }
+    };
 
     private static Player CreatePlayer() => new()
     {
@@ -84,38 +89,67 @@ public sealed class ProcessTurnHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ToolResult_IsPassedBackToChatClient()
+    public async Task HandleAsync_TakeItem_AddsToInventory()
     {
-        string? capturedToolResult = null;
-        var mock = new MockChatClient(callCount =>
-        {
-            if (callCount == 0)
-                return ToolCallResponse("look", "call_1", new Dictionary<string, object?>());
-            return TextResponse("Done.");
-        });
-        mock.OnMessagesReceived = msgs =>
-        {
-            var toolMsg = msgs.LastOrDefault(m => m.Role == ChatRole.Tool);
-            if (toolMsg is not null)
-                capturedToolResult = toolMsg.Contents
-                    .OfType<FunctionResultContent>()
-                    .FirstOrDefault()?.Result?.ToString();
-        };
-        var handler = CreateHandler(mock);
+        var player = CreatePlayer();
+        var room = CreateTestRoom();
+        room.ItemIds.Add("item-torch");
+        var mock = new MockChatClient(callCount => callCount == 0
+            ? ToolCallResponse("take_item", "call_1",
+                new Dictionary<string, object?> { ["itemName"] = "torch" })
+            : TextResponse("You take the torch."));
+        var handler = CreateHandler(mock, player, room);
 
-        await handler.HandleAsync(new TurnRequest("look"));
+        await handler.HandleAsync(new TurnRequest("take the torch"));
 
-        Assert.NotNull(capturedToolResult);
-        Assert.Contains("Test Chamber", capturedToolResult);
+        Assert.Contains("item-torch", player.Inventory);
+        Assert.DoesNotContain("item-torch", room.ItemIds);
+    }
+
+    [Fact]
+    public async Task HandleAsync_DropItem_RemovesFromInventory()
+    {
+        var player = CreatePlayer();
+        player.Inventory.Add("item-torch");
+        var room = CreateTestRoom();
+        var mock = new MockChatClient(callCount => callCount == 0
+            ? ToolCallResponse("drop_item", "call_1",
+                new Dictionary<string, object?> { ["itemName"] = "torch" })
+            : TextResponse("You drop the torch."));
+        var handler = CreateHandler(mock, player, room);
+
+        await handler.HandleAsync(new TurnRequest("drop the torch"));
+
+        Assert.DoesNotContain("item-torch", player.Inventory);
+        Assert.Contains("item-torch", room.ItemIds);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsGameState_WithLocationHpInventory()
+    {
+        var player = CreatePlayer();
+        player.Inventory.Add("item-torch");
+        var mock = new MockChatClient(_ => TextResponse("Ok."));
+        var handler = CreateHandler(mock, player);
+
+        var result = await handler.HandleAsync(new TurnRequest("status"));
+
+        Assert.Equal("Test Chamber", result.State.Location);
+        Assert.Equal(10, result.State.Hp);
+        Assert.Equal(10, result.State.MaxHp);
+        Assert.Contains("torch", result.State.Inventory);
     }
 
     private static ProcessTurnHandler CreateHandler(
         MockChatClient mock,
-        Player? player = null)
+        Player? player = null,
+        Room? room = null)
     {
-        var rooms = new MockRoomRepository(TestRoom, OtherRoom);
+        var testRoom = room ?? CreateTestRoom();
+        var rooms = new MockRoomRepository(testRoom, CreateOtherRoom());
         var players = new MockPlayerRepository(player ?? CreatePlayer());
-        return new ProcessTurnHandler(mock, rooms, players);
+        var items = new MockItemRepository();
+        return new ProcessTurnHandler(mock, rooms, players, items);
     }
 
     private static ChatResponse TextResponse(string text) =>
@@ -151,18 +185,31 @@ public sealed class ProcessTurnHandlerTests
             Task.CompletedTask;
     }
 
+    private sealed class MockItemRepository : IItemRepository
+    {
+        private readonly Dictionary<string, Item> _items = new()
+        {
+            ["item-torch"] = new Item("item-torch", "torch", "A wooden torch."),
+            ["item-key"] = new Item("item-key", "rusty key", "An old key.")
+        };
+
+        public Task<Item?> GetByIdAsync(string id, CancellationToken ct = default) =>
+            Task.FromResult(_items.GetValueOrDefault(id));
+
+        public Task<Item?> FindByNameAsync(string name, CancellationToken ct = default) =>
+            Task.FromResult(_items.Values.FirstOrDefault(
+                i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
+    }
+
     private sealed class MockChatClient(Func<int, ChatResponse> responder) : IChatClient
     {
         public int CallCount { get; private set; }
-        public Action<List<ChatMessage>>? OnMessagesReceived { get; set; }
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages,
             ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            var msgList = messages.ToList();
-            OnMessagesReceived?.Invoke(msgList);
             var response = responder(CallCount);
             CallCount++;
             return Task.FromResult(response);

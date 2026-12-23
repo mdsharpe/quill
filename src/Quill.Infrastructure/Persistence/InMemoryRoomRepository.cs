@@ -8,43 +8,52 @@ public sealed class InMemoryRoomRepository : IRoomRepository
 
     public InMemoryRoomRepository()
     {
-        var clearing = new Room(
-            Id: "room-forest-clearing",
-            Name: "Forest Clearing",
-            Description:
+        var clearing = new Room
+        {
+            Id = "room-forest-clearing",
+            Name = "Forest Clearing",
+            Description =
                 "You stand in a small clearing surrounded by ancient oaks. " +
                 "Shafts of pale sunlight pierce the canopy above. " +
                 "A narrow path winds north into deeper shadow, " +
                 "and the sound of running water drifts from the east.",
-            Exits: new Dictionary<string, string>
+            Exits = new Dictionary<string, string>
             {
                 ["north"] = "room-dark-woods",
                 ["east"] = "room-riverbank"
-            });
+            }
+        };
+        clearing.ItemIds.Add("item-torch");
 
-        var darkWoods = new Room(
-            Id: "room-dark-woods",
-            Name: "Dark Woods",
-            Description:
+        var darkWoods = new Room
+        {
+            Id = "room-dark-woods",
+            Name = "Dark Woods",
+            Description =
                 "The trees here grow close together, their branches interlocking " +
                 "to blot out most of the sky. The air is still and smells of damp earth. " +
                 "Somewhere ahead, you hear a faint rustling.",
-            Exits: new Dictionary<string, string>
+            Exits = new Dictionary<string, string>
             {
                 ["south"] = "room-forest-clearing"
-            });
+            }
+        };
+        darkWoods.ItemIds.Add("item-rusty-key");
 
-        var riverbank = new Room(
-            Id: "room-riverbank",
-            Name: "Riverbank",
-            Description:
+        var riverbank = new Room
+        {
+            Id = "room-riverbank",
+            Name = "Riverbank",
+            Description =
                 "A shallow river curves lazily past a gravel bank. " +
                 "The water is crystal clear, and you can see smooth stones " +
                 "scattered across the riverbed.",
-            Exits: new Dictionary<string, string>
+            Exits = new Dictionary<string, string>
             {
                 ["west"] = "room-forest-clearing"
-            });
+            }
+        };
+        riverbank.ItemIds.Add("item-healing-herb");
 
         _rooms = new Dictionary<string, Room>
         {

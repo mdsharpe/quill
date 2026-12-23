@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
 
@@ -7,7 +8,8 @@ namespace Quill.Application.Turn;
 public sealed class ProcessTurnHandler(
     IChatClient chatClient,
     IRoomRepository roomRepository,
-    IPlayerRepository playerRepository)
+    IPlayerRepository playerRepository,
+    IItemRepository itemRepository)
 {
     private const int MaxToolRoundTrips = 5;
 
@@ -17,12 +19,14 @@ public sealed class ProcessTurnHandler(
         var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct)
             ?? throw new InvalidOperationException($"Room '{player.CurrentRoomId}' not found.");
 
-        var executor = new GameToolExecutor(roomRepository, playerRepository);
+        var executor = new GameToolExecutor(roomRepository, playerRepository, itemRepository);
 
         var tools = new List<AITool>
         {
             AIFunctionFactory.Create(executor.LookAsync, "look"),
             AIFunctionFactory.Create(executor.MoveToAsync, "move_to"),
+            AIFunctionFactory.Create(executor.TakeItemAsync, "take_item"),
+            AIFunctionFactory.Create(executor.DropItemAsync, "drop_item"),
         };
 
         var messages = new List<ChatMessage>
@@ -32,6 +36,7 @@ public sealed class ProcessTurnHandler(
         };
 
         var options = new ChatOptions { Tools = tools };
+        string narration = "The narrator is at a loss for words.";
 
         for (var round = 0; round < MaxToolRoundTrips; round++)
         {
@@ -46,7 +51,10 @@ public sealed class ProcessTurnHandler(
                 .ToList();
 
             if (toolCalls.Count == 0)
-                return new TurnResult(response.Text);
+            {
+                narration = response.Text;
+                break;
+            }
 
             foreach (var toolCall in toolCalls)
             {
@@ -58,7 +66,23 @@ public sealed class ProcessTurnHandler(
             }
         }
 
-        return new TurnResult("The narrator is at a loss for words.");
+        var updatedPlayer = await playerRepository.GetCurrentPlayerAsync(ct);
+        var updatedRoom = await roomRepository.GetByIdAsync(updatedPlayer.CurrentRoomId, ct);
+        var inventoryNames = new List<string>();
+        foreach (var itemId in updatedPlayer.Inventory)
+        {
+            var item = await itemRepository.GetByIdAsync(itemId, ct);
+            if (item is not null)
+                inventoryNames.Add(item.Name);
+        }
+
+        return new TurnResult(
+            narration,
+            new GameState(
+                updatedRoom?.Name ?? "Unknown",
+                updatedPlayer.Hp,
+                updatedPlayer.MaxHp,
+                inventoryNames));
     }
 
     private static async Task<string> ExecuteToolAsync(
@@ -73,6 +97,10 @@ public sealed class ProcessTurnHandler(
                 "look" => await executor.LookAsync(ct),
                 "move_to" => await executor.MoveToAsync(
                     GetStringArg(toolCall, "direction"), ct),
+                "take_item" => await executor.TakeItemAsync(
+                    GetStringArg(toolCall, "itemName"), ct),
+                "drop_item" => await executor.DropItemAsync(
+                    GetStringArg(toolCall, "itemName"), ct),
                 _ => $"Unknown tool: {toolCall.Name}"
             };
         }

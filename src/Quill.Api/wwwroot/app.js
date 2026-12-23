@@ -1,6 +1,9 @@
 const log = document.getElementById('log');
 const input = document.getElementById('input');
 const sendBtn = document.getElementById('send');
+const statusLocation = document.getElementById('status-location');
+const statusHp = document.getElementById('status-hp');
+const statusInventory = document.getElementById('status-inventory');
 
 function addEntry(text, className) {
     const div = document.createElement('div');
@@ -8,6 +11,15 @@ function addEntry(text, className) {
     div.textContent = text;
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
+}
+
+function updateStatus(state) {
+    if (!state) return;
+    statusLocation.textContent = state.location;
+    statusHp.textContent = `HP: ${state.hp}/${state.maxHp}`;
+    statusInventory.textContent = state.inventory.length > 0
+        ? `Inventory: ${state.inventory.join(', ')}`
+        : 'Inventory: empty';
 }
 
 async function sendTurn() {
@@ -32,6 +44,7 @@ async function sendTurn() {
 
         const result = await response.json();
         addEntry(result.narration, 'entry-narration');
+        updateStatus(result.state);
     } catch (err) {
         addEntry(`Error: ${err.message}`, 'entry-error');
     } finally {

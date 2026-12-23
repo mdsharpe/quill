@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Microsoft.Extensions.AI;
 
 namespace Quill.Infrastructure.Chat;
@@ -34,6 +33,20 @@ public sealed class StubChatClient : IChatClient
                 new Dictionary<string, object?>()));
         }
 
+        if (input.Contains("take ") || input.Contains("pick up") || input.Contains("grab "))
+        {
+            var itemName = ExtractItemName(input, ["take ", "pick up ", "grab "]);
+            return Task.FromResult(CreateToolCallResponse("take_item", "call_take_1",
+                new Dictionary<string, object?> { ["itemName"] = itemName }));
+        }
+
+        if (input.Contains("drop "))
+        {
+            var itemName = ExtractItemName(input, ["drop "]);
+            return Task.FromResult(CreateToolCallResponse("drop_item", "call_drop_1",
+                new Dictionary<string, object?> { ["itemName"] = itemName }));
+        }
+
         var directions = new[] { "north", "south", "east", "west" };
         var matchedDir = directions.FirstOrDefault(d => input.Contains(d));
         if (matchedDir is not null || input.Contains("go ") || input.Contains("move"))
@@ -46,6 +59,28 @@ public sealed class StubChatClient : IChatClient
         return Task.FromResult(new ChatResponse(
             new ChatMessage(ChatRole.Assistant,
                 $"[stub] The narrator considers: \"{userText}\"")));
+    }
+
+    private static string ExtractItemName(string input, string[] prefixes)
+    {
+        foreach (var prefix in prefixes)
+        {
+            var idx = input.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                var remainder = input[(idx + prefix.Length)..]
+                    .Trim()
+                    .TrimEnd('"', '\'', '.', ',', '!', '?')
+                    .Trim();
+                foreach (var article in new[] { "the ", "a ", "an " })
+                {
+                    if (remainder.StartsWith(article, StringComparison.OrdinalIgnoreCase))
+                        remainder = remainder[article.Length..].TrimStart();
+                }
+                return remainder;
+            }
+        }
+        return "item";
     }
 
     private static ChatResponse CreateToolCallResponse(
