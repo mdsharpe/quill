@@ -47,6 +47,13 @@ public sealed class StubChatClient : IChatClient
                 new Dictionary<string, object?> { ["itemName"] = itemName }));
         }
 
+        if (input.Contains("attack ") || input.Contains("hit ") || input.Contains("strike ") || input.Contains("fight "))
+        {
+            var enemyName = ExtractItemName(input, ["attack ", "hit ", "strike ", "fight "]);
+            return Task.FromResult(CreateToolCallResponse("attack", "call_attack_1",
+                new Dictionary<string, object?> { ["enemyName"] = enemyName }));
+        }
+
         var directions = new[] { "north", "south", "east", "west" };
         var matchedDir = directions.FirstOrDefault(d => input.Contains(d));
         if (matchedDir is not null || input.Contains("go ") || input.Contains("move"))

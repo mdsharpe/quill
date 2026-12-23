@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Quill.Application.Turn;
+using Quill.Domain.Enemies;
 using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
@@ -14,6 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRoomRepository, InMemoryRoomRepository>();
         services.AddSingleton<IPlayerRepository, InMemoryPlayerRepository>();
         services.AddSingleton<IItemRepository, InMemoryItemRepository>();
+        services.AddSingleton<IEnemyRepository, InMemoryEnemyRepository>();
         services.AddSingleton<ProcessTurnHandler>();
         return services;
     }

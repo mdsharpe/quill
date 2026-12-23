@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 using Quill.Application.Turn;
+using Quill.Domain.Enemies;
 using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
@@ -140,16 +141,73 @@ public sealed class ProcessTurnHandlerTests
         Assert.Contains("torch", result.State.Inventory);
     }
 
+    [Fact]
+    public async Task HandleAsync_AttackEnemy_DealsDamageDeterministically()
+    {
+        var player = CreatePlayer();
+        var room = CreateTestRoom();
+        room.EnemyIds.Add("enemy-rat");
+        var enemy = new Enemy
+        {
+            Id = "enemy-rat",
+            Name = "giant rat",
+            Description = "A large rat.",
+            Hp = 6,
+            MaxHp = 6,
+            DamagePerAttack = 2
+        };
+        var mock = new MockChatClient(callCount => callCount == 0
+            ? ToolCallResponse("attack", "call_1",
+                new Dictionary<string, object?> { ["enemyName"] = "giant rat" })
+            : TextResponse("You strike the rat."));
+        var handler = CreateHandler(mock, player, room, enemy);
+
+        await handler.HandleAsync(new TurnRequest("attack the giant rat"));
+
+        Assert.Equal(3, enemy.Hp);
+        Assert.Equal(8, player.Hp);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AttackEnemy_ToDefeat_RemovesFromRoom()
+    {
+        var player = CreatePlayer();
+        var room = CreateTestRoom();
+        room.EnemyIds.Add("enemy-rat");
+        var enemy = new Enemy
+        {
+            Id = "enemy-rat",
+            Name = "giant rat",
+            Description = "A large rat.",
+            Hp = 3,
+            MaxHp = 6,
+            DamagePerAttack = 2
+        };
+        var mock = new MockChatClient(callCount => callCount == 0
+            ? ToolCallResponse("attack", "call_1",
+                new Dictionary<string, object?> { ["enemyName"] = "giant rat" })
+            : TextResponse("The rat falls!"));
+        var handler = CreateHandler(mock, player, room, enemy);
+
+        await handler.HandleAsync(new TurnRequest("attack the giant rat"));
+
+        Assert.True(enemy.IsDefeated);
+        Assert.DoesNotContain("enemy-rat", room.EnemyIds);
+        Assert.Equal(10, player.Hp);
+    }
+
     private static ProcessTurnHandler CreateHandler(
         MockChatClient mock,
         Player? player = null,
-        Room? room = null)
+        Room? room = null,
+        Enemy? enemy = null)
     {
         var testRoom = room ?? CreateTestRoom();
         var rooms = new MockRoomRepository(testRoom, CreateOtherRoom());
         var players = new MockPlayerRepository(player ?? CreatePlayer());
         var items = new MockItemRepository();
-        return new ProcessTurnHandler(mock, rooms, players, items);
+        var enemies = new MockEnemyRepository(enemy);
+        return new ProcessTurnHandler(mock, rooms, players, items, enemies);
     }
 
     private static ChatResponse TextResponse(string text) =>
@@ -199,6 +257,23 @@ public sealed class ProcessTurnHandlerTests
         public Task<Item?> FindByNameAsync(string name, CancellationToken ct = default) =>
             Task.FromResult(_items.Values.FirstOrDefault(
                 i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private sealed class MockEnemyRepository(Enemy? enemy) : IEnemyRepository
+    {
+        private readonly Dictionary<string, Enemy> _enemies =
+            enemy is not null
+                ? new Dictionary<string, Enemy> { [enemy.Id] = enemy }
+                : [];
+
+        public Task<Enemy?> GetByIdAsync(string id, CancellationToken ct = default) =>
+            Task.FromResult(_enemies.GetValueOrDefault(id));
+
+        public Task SaveAsync(Enemy enemy, CancellationToken ct = default)
+        {
+            _enemies[enemy.Id] = enemy;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class MockChatClient(Func<int, ChatResponse> responder) : IChatClient

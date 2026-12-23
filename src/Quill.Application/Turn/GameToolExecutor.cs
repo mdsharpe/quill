@@ -1,3 +1,4 @@
+using Quill.Domain.Enemies;
 using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
@@ -7,8 +8,11 @@ namespace Quill.Application.Turn;
 public sealed class GameToolExecutor(
     IRoomRepository roomRepository,
     IPlayerRepository playerRepository,
-    IItemRepository itemRepository)
+    IItemRepository itemRepository,
+    IEnemyRepository enemyRepository)
 {
+    private const int PlayerDamagePerAttack = 3;
+
     public async Task<string> LookAsync(CancellationToken ct = default)
     {
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
@@ -31,12 +35,26 @@ public sealed class GameToolExecutor(
             ? string.Join(", ", items)
             : "none";
 
-        return $"{room.Name}\n{room.Description}\nExits: {exits}\nItems: {itemsText}";
+        var enemies = new List<string>();
+        foreach (var enemyId in room.EnemyIds)
+        {
+            var enemy = await enemyRepository.GetByIdAsync(enemyId, ct);
+            if (enemy is not null && !enemy.IsDefeated)
+                enemies.Add($"{enemy.Name} (HP: {enemy.Hp}/{enemy.MaxHp})");
+        }
+        var enemiesText = enemies.Count > 0
+            ? string.Join(", ", enemies)
+            : "none";
+
+        return $"{room.Name}\n{room.Description}\nExits: {exits}\nItems: {itemsText}\nEnemies: {enemiesText}";
     }
 
     public async Task<string> MoveToAsync(string direction, CancellationToken ct = default)
     {
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
+        if (player.IsDead)
+            return "You are dead. You cannot move.";
+
         var currentRoom = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct);
 
         if (currentRoom is null)
@@ -65,6 +83,9 @@ public sealed class GameToolExecutor(
     public async Task<string> TakeItemAsync(string itemName, CancellationToken ct = default)
     {
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
+        if (player.IsDead)
+            return "You are dead. You cannot take anything.";
+
         var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct);
 
         if (room is null)
@@ -84,6 +105,9 @@ public sealed class GameToolExecutor(
     public async Task<string> DropItemAsync(string itemName, CancellationToken ct = default)
     {
         var player = await playerRepository.GetCurrentPlayerAsync(ct);
+        if (player.IsDead)
+            return "You are dead. You cannot drop anything.";
+
         var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct);
 
         if (room is null)
@@ -109,6 +133,60 @@ public sealed class GameToolExecutor(
         await playerRepository.SaveAsync(player, ct);
 
         return $"You drop the {item.Name}.";
+    }
+
+    public async Task<string> AttackAsync(string enemyName, CancellationToken ct = default)
+    {
+        var player = await playerRepository.GetCurrentPlayerAsync(ct);
+        if (player.IsDead)
+            return "You are dead. You cannot attack.";
+
+        var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct);
+        if (room is null)
+            return "You are nowhere. There is nothing to attack.";
+
+        Enemy? enemy = null;
+        foreach (var enemyId in room.EnemyIds)
+        {
+            var candidate = await enemyRepository.GetByIdAsync(enemyId, ct);
+            if (candidate is not null && !candidate.IsDefeated &&
+                candidate.Name.Equals(enemyName, StringComparison.OrdinalIgnoreCase))
+            {
+                enemy = candidate;
+                break;
+            }
+        }
+
+        if (enemy is null)
+            return $"There is no '{enemyName}' here to attack.";
+
+        enemy.Hp -= PlayerDamagePerAttack;
+        var result = $"You strike the {enemy.Name} for {PlayerDamagePerAttack} damage.";
+
+        if (enemy.IsDefeated)
+        {
+            room.EnemyIds.Remove(enemy.Id);
+            await enemyRepository.SaveAsync(enemy, ct);
+            await playerRepository.SaveAsync(player, ct);
+            return $"{result} The {enemy.Name} falls, defeated!";
+        }
+
+        player.Hp -= enemy.DamagePerAttack;
+        result += $" The {enemy.Name} retaliates for {enemy.DamagePerAttack} damage.";
+
+        if (player.IsDead)
+        {
+            result += " You collapse. Your adventure is over.";
+        }
+        else
+        {
+            result += $" (Enemy HP: {enemy.Hp}/{enemy.MaxHp}, Your HP: {player.Hp}/{player.MaxHp})";
+        }
+
+        await enemyRepository.SaveAsync(enemy, ct);
+        await playerRepository.SaveAsync(player, ct);
+
+        return result;
     }
 
     private async Task<Item?> FindItemInRoomAsync(

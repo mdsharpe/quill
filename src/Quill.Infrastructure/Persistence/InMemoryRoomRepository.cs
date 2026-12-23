@@ -39,6 +39,7 @@ public sealed class InMemoryRoomRepository : IRoomRepository
             }
         };
         darkWoods.ItemIds.Add("item-rusty-key");
+        darkWoods.EnemyIds.Add("enemy-giant-rat");
 
         var riverbank = new Room
         {
@@ -54,6 +55,7 @@ public sealed class InMemoryRoomRepository : IRoomRepository
             }
         };
         riverbank.ItemIds.Add("item-healing-herb");
+        riverbank.EnemyIds.Add("enemy-cave-spider");
 
         _rooms = new Dictionary<string, Room>
         {

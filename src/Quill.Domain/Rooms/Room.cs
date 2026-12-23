@@ -7,4 +7,5 @@ public sealed class Room
     public required string Description { get; init; }
     public required IReadOnlyDictionary<string, string> Exits { get; init; }
     public List<string> ItemIds { get; } = [];
+    public List<string> EnemyIds { get; } = [];
 }

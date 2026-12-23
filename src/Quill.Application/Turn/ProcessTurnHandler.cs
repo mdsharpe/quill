@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Quill.Domain.Enemies;
 using Quill.Domain.Items;
 using Quill.Domain.Players;
 using Quill.Domain.Rooms;
@@ -9,7 +10,8 @@ public sealed class ProcessTurnHandler(
     IChatClient chatClient,
     IRoomRepository roomRepository,
     IPlayerRepository playerRepository,
-    IItemRepository itemRepository)
+    IItemRepository itemRepository,
+    IEnemyRepository enemyRepository)
 {
     private const int MaxToolRoundTrips = 5;
 
@@ -19,7 +21,8 @@ public sealed class ProcessTurnHandler(
         var room = await roomRepository.GetByIdAsync(player.CurrentRoomId, ct)
             ?? throw new InvalidOperationException($"Room '{player.CurrentRoomId}' not found.");
 
-        var executor = new GameToolExecutor(roomRepository, playerRepository, itemRepository);
+        var executor = new GameToolExecutor(
+            roomRepository, playerRepository, itemRepository, enemyRepository);
 
         var tools = new List<AITool>
         {
@@ -27,6 +30,7 @@ public sealed class ProcessTurnHandler(
             AIFunctionFactory.Create(executor.MoveToAsync, "move_to"),
             AIFunctionFactory.Create(executor.TakeItemAsync, "take_item"),
             AIFunctionFactory.Create(executor.DropItemAsync, "drop_item"),
+            AIFunctionFactory.Create(executor.AttackAsync, "attack"),
         };
 
         var messages = new List<ChatMessage>
@@ -101,6 +105,8 @@ public sealed class ProcessTurnHandler(
                     GetStringArg(toolCall, "itemName"), ct),
                 "drop_item" => await executor.DropItemAsync(
                     GetStringArg(toolCall, "itemName"), ct),
+                "attack" => await executor.AttackAsync(
+                    GetStringArg(toolCall, "enemyName"), ct),
                 _ => $"Unknown tool: {toolCall.Name}"
             };
         }
