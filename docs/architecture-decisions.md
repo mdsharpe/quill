@@ -19,7 +19,7 @@ Future sessions: read this before changing anything architectural.
 
 - **All 7 slices complete and shipped to `main`.** The game is playable end-to-end.
 - Workflow pivoted to **direct-to-main** (owner decision, 2026-12-23): no PRs, no feature branches. Commits go straight to `main`.
-- Development environment: **cloud sessions**; the local Deck host has no build path.
+- Development environment: **cloud sessions**; the local Deck host has no host build path (see Environment below).
 - .NET 11 aligned: SDK `11.0.101` pinned in `global.json`, all projects target `net11.0`.
 - LLM provider: **Anthropic (Claude)** chosen (decision 10), but currently running on `StubChatClient` — a deterministic echo client that simulates tool-call proposals. Real provider wiring = swap `IChatClient` registration in `Program.cs`.
 - 11 unit tests passing, 0 build warnings.
@@ -28,7 +28,8 @@ Future sessions: read this before changing anything architectural.
 
 - Repo: `git@github.com:mdsharpe/quill.git`, local clone `/home/deck/src/quill`.
 - Future cloud agents run `./scripts/bootstrap-dotnet.sh` before .NET commands; it installs the SDK pinned in `global.json` when missing.
-- The local Deck host (SteamOS) has no .NET SDK and no documented build path after the cloud-only pivot — local sessions should not attempt builds; use a cloud session.
+- The local Deck host (SteamOS) has no .NET SDK — local sessions should not attempt host builds; use a cloud session, or the container path below.
+- Container path (added 2026-12-24, owner greenlit): a multi-stage `Dockerfile` at the repo root builds and runs the app under any OCI runtime (podman or docker) with no host SDK — `./run-container.sh` wraps build + run (`podman build -t quill .` then `podman run --rm -p 8080:8080 quill`). The build-stage SDK image is pinned to the `global.json` version; details in README "Run in a container".
 - Background processes started with `nohup ... &` in bash do **not** survive between bash calls in this environment; use the runtime's managed process tools for long-running commands.
 - The .NET 11 SDK creates `Quill.slnx` (new XML solution format), not `.sln`.
 - `Directory.Build.props` disables SourceLink git queries (`EnableSourceControlManagerQueries=false`): they fail on bind-mounted repos, and Quill never publishes NuGet packages.

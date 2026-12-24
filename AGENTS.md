@@ -19,6 +19,10 @@ The `Quill.slnx` and `Directory.Build.props` notes below apply everywhere.
 
 ## Environment variants
 
+- **Container (no host SDK needed):** `./run-container.sh` at the repo root builds
+  and runs the app under podman or docker (wraps the multi-stage `Dockerfile`;
+  `--no-build` skips the build, `PORT` changes the host port — details in README).
+  The build-stage image is pinned to the SDK version in `global.json`.
 - **Cloud sessions (the standard way to work on this repo):** run
   `./scripts/bootstrap-dotnet.sh` at session start. It installs missing ICU
   system dependencies, installs the exact SDK pinned in `global.json` into

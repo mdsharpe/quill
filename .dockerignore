@@ -1,0 +1,17 @@
+# Git / CI metadata
+.git/
+.github/
+
+# Host build artifacts — must never leak into the image context
+**/bin/
+**/obj/
+
+# Local secrets — never bake into an image
+.env
+**/*.env
+
+# Not needed for the container build (tests run in CI)
+docs/
+scripts/
+tests/
+.vscode/
